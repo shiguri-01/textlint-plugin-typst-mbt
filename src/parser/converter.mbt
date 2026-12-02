@@ -5,13 +5,7 @@ fn @syntax.SyntaxKind::is_space(self : @syntax.SyntaxKind) -> Bool {
 
 ///|
 fn @syntax.SyntaxKind::is_stmt_expr(self : @syntax.SyntaxKind) -> Bool {
-  self
-  is (LetBinding
-  | SetRule
-  | ShowRule
-  | ModuleImport
-  | ModuleInclude
-  | CodeBlock)
+  self is (LetBinding | SetRule | ShowRule | ModuleImport | ModuleInclude)
 }
 
 ///|
@@ -283,6 +277,17 @@ fn SpannedNode::has_content_block(self : Self) -> Bool {
 }
 
 ///|
+fn SpannedNode::collect_content_blocks(self : Self, out : Array[Self]) -> Unit {
+  if self.kind() is ContentBlock {
+    out.push(self)
+  } else {
+    for child in self.children {
+      child.collect_content_blocks(out)
+    }
+  }
+}
+
+///|
 fn SpannedNode::is_raw_func_block(self : Self) -> Bool {
   guard self.func_args() is Some(args) else { false }
   guard args.named_arg("block") is Some(b) else { false }
@@ -528,7 +533,13 @@ fn Converter::convert_markup_blocks(
         }
       Hashed(hash~, expr~, end~) => {
         let ek = expr.kind()
-        if ek.is_stmt_expr() && is_only_whitespace_items(inline_buf) {
+        if ek is CodeBlock && is_only_whitespace_items(inline_buf) {
+          inline_buf.clear()
+          blocks.append(
+            self.convert_code_with_content(hash.start, expr, end, inline=false),
+          )
+          i += 1
+        } else if ek.is_stmt_expr() && is_only_whitespace_items(inline_buf) {
           inline_buf.clear()
           let value = self.slice(hash.start, end)
           blocks.push(
@@ -610,6 +621,47 @@ fn Converter::convert_markup_blocks(
   }
   flush_paragraph()
   blocks
+}
+
+///|
+/// Keep code between content blocks as code with non-overlapping source ranges.
+fn Converter::convert_code_with_content(
+  self : Self,
+  start : Int32,
+  expr : SpannedNode,
+  end : Int32,
+  inline~ : Bool,
+) -> Array[TxtNode] {
+  let content_blocks = []
+  expr.collect_content_blocks(content_blocks)
+  let out : Array[TxtNode] = []
+  fn push_code(start : Int32, end : Int32) -> Unit {
+    if start < end {
+      let value = self.slice(start, end)
+      let kind = if inline {
+        Code(value~)
+      } else {
+        CodeBlock(value~, lang=Some("typst"))
+      }
+      out.push(self.make_node(kind, start, end))
+    }
+  }
+
+  let mut cursor = start
+  for block in content_blocks {
+    if block.markup_child() is Some(markup) {
+      // Keep the brackets in the surrounding code spans.
+      push_code(cursor, markup.start)
+      if inline {
+        out.append(self.convert_inline_nodes(markup.children))
+      } else {
+        out.append(self.convert_markup_blocks(markup.children))
+      }
+      cursor = markup.end
+    }
+  }
+  push_code(cursor, end)
+  out
 }
 
 ///|
@@ -1084,6 +1136,7 @@ fn Converter::convert_inline_hashed(
 ) -> Array[TxtNode] {
   let start = hash.start
   match expr.kind() {
+    CodeBlock => self.convert_code_with_content(start, expr, end, inline=true)
     ContentBlock =>
       match expr.markup_child() {
         Some(markup) => self.convert_inline_nodes(markup.children)

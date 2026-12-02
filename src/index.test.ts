@@ -47,6 +47,17 @@ describe("parse (TxtAST conformance via @textlint/ast-tester)", () => {
       ].join("\n"),
     ],
     [
+      "content blocks embedded in Typst code",
+      [
+        "#{",
+        "  let a = [from]",
+        "  let b = [*world*]",
+        "  [hello ]",
+        "  a + [ the ] + b",
+        "}",
+      ].join("\n"),
+    ],
+    [
       "comments and directives",
       [
         "// textlint-disable",

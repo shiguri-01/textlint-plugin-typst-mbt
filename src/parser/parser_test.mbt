@@ -249,3 +249,66 @@ test "footnote label reference stays inline as code" {
   }
   assert_eq(standalone_children.map(fn(n) { n.type_name() }), ["Code"])
 }
+
+///|
+test "content blocks inside a Typst code block" {
+  let src =
+    #|#{
+    #|  let a = [from]
+    #|  let b = [*world*]
+    #|  [hello ]
+    #|  a + [ the ] + b
+    #|}
+  let doc = @textlint-plugin-typst.parse_typst_to_txt_ast(src)
+  guard doc.kind is Document(children) else { fail("expected Document") }
+  let content = [
+    for node in children if node.kind is Paragraph(_) => node.raw
+  ]
+  assert_eq(content, ["from", "*world*", "hello", "the"])
+  for node in children {
+    match node.kind {
+      Paragraph([{ kind: Strong([{ kind: Str(value="world"), .. }]), .. }]) =>
+        assert_eq(node.raw, "*world*")
+      Paragraph([{ kind: Str(value~), .. }]) => {
+        assert_true(node.raw != "*world*")
+        assert_eq(value, node.raw)
+      }
+      CodeBlock(lang=Some("typst"), ..) => ()
+      _ => fail("expected content paragraph or Typst code")
+    }
+  }
+  assert_true(children[0].kind is CodeBlock(lang=Some("typst"), ..))
+}
+
+///|
+test "plain Typst code blocks and standalone bindings stay code" {
+  let plain = "#{ let a = \"[string]\"; /* [comment] */ a }"
+  let binding = "#let title = [standalone]"
+  let doc = @textlint-plugin-typst.parse_typst_to_txt_ast(
+    plain + "\n\n" + binding,
+  )
+  guard doc.kind is Document([first, second]) else {
+    fail("expected two Typst CodeBlocks")
+  }
+  for node in [first, second] {
+    guard node.kind is CodeBlock(lang=Some("typst"), value~) else {
+      fail("expected Typst CodeBlock")
+    }
+    assert_eq(value, node.raw)
+  }
+  assert_eq(first.raw, plain)
+  assert_eq(second.raw, binding)
+}
+
+///|
+test "inline Typst code blocks expose only their content as prose" {
+  let src = "Before #{ let a = \"[string]\"; [*world*] } after"
+  let doc = @textlint-plugin-typst.parse_typst_to_txt_ast(src)
+  guard doc.kind is Document([{ kind: Paragraph(children), .. }]) else {
+    fail("expected a single paragraph")
+  }
+  assert_eq(children.map(fn(n) { n.type_name() }), [
+    "Str", "Code", "Strong", "Code", "Str",
+  ])
+  assert_true(children[2].kind is Strong([{ kind: Str(value="world"), .. }]))
+}
