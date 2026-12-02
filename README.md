@@ -97,7 +97,7 @@ Run `vp hooks enable` once per clone to enable pre-commit checks. If you previou
 
 ### Releasing
 
-Releases go through the **Release** GitHub Actions workflow, which only *stages* the package on npm — it never publishes directly.
+Releases go through the **Release** GitHub Actions workflow, which only _stages_ the package on npm — it never publishes directly.
 
 1. Bump the version in `package.json` (and `moon.mod`) and push to `main`. A version that is already on npm cannot be staged.
 2. Run the **Release** workflow from the Actions tab (optionally choosing a dist-tag, default `latest`).
