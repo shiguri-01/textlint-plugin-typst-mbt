@@ -93,7 +93,7 @@ vp run build     # Build the plugin
 vp run verify    # Run the full CI checks locally
 ```
 
-Run `vp hooks enable` once per clone to enable pre-commit checks. If you previously set `core.hooksPath` to `.githooks`, clear it first with `git config --local --unset core.hooksPath`.
+Run `vp hooks enable` once per clone to enable pre-commit checks.
 
 ## Acknowledgments
 
