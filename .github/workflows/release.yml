@@ -1,12 +1,5 @@
 name: Release
 
-# Stages the package on npm; never publishes directly.
-# Publishing happens when a maintainer approves the staged version
-# on npmjs.com with 2FA.
-# One-time setup: npmjs.com -> package Settings -> Trusted Publisher ->
-# GitHub Actions (shiguri-01/textlint-plugin-typst-mbt, release.yml,
-# allow `npm stage publish` only).
-
 on:
   workflow_dispatch:
     inputs:
@@ -17,7 +10,7 @@ on:
 
 permissions:
   contents: read
-  id-token: write # npm trusted publishing (OIDC)
+  id-token: write
 
 concurrency:
   group: release
