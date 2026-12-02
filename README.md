@@ -95,6 +95,15 @@ vp run verify    # Run the full CI checks locally
 
 Run `vp hooks enable` once per clone to enable pre-commit checks. If you previously set `core.hooksPath` to `.githooks`, clear it first with `git config --local --unset core.hooksPath`.
 
+### Releasing
+
+Releases go through the **Release** GitHub Actions workflow, which only *stages* the package on npm — it never publishes directly.
+
+1. Bump the version in `package.json` (and `moon.mod`) and push to `main`. A version that is already on npm cannot be staged.
+2. Run the **Release** workflow from the Actions tab (optionally choosing a dist-tag, default `latest`).
+3. The workflow runs `vp run verify`, then `npm stage publish` via npm trusted publishing (OIDC, stage-only — no npm token is stored in the repository).
+4. Approve the staged package with 2FA on npmjs.com (Staged Packages tab) or with `npm stage approve <stage-id>` to publish it, or reject it to discard it.
+
 ## Acknowledgments
 
 This plugin uses [moonbitlang/typst.mbt](https://github.com/moonbitlang/typst.mbt) for parsing Typst syntax and was inspired by the official [textlint/textlint-plugin-typst](https://github.com/textlint/textlint-plugin-typst).
