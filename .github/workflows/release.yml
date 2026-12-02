@@ -1,35 +1,30 @@
 name: Release
 
-# Stages a release on npm; it never publishes directly.
-# The staged version becomes public only after a maintainer approves it
-# with 2FA on npmjs.com (Staged Packages tab) or via `npm stage approve`.
-#
-# One-time setup on npmjs.com for @shiguri/textlint-plugin-typst:
-#   Settings -> Trusted Publisher -> GitHub Actions
-#   user: shiguri-01, repository: textlint-plugin-typst-mbt,
-#   workflow: release.yml, permission: allow `npm stage publish` only
-#   (do NOT allow direct `npm publish`).
+# Stages the package on npm; never publishes directly.
+# Publishing happens when a maintainer approves the staged version
+# on npmjs.com with 2FA.
+# One-time setup: npmjs.com -> package Settings -> Trusted Publisher ->
+# GitHub Actions (shiguri-01/textlint-plugin-typst-mbt, release.yml,
+# allow `npm stage publish` only).
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "dist-tag the staged version will get once approved"
+        description: "dist-tag for the staged version"
         required: true
         default: "latest"
-        type: string
 
 permissions:
   contents: read
   id-token: write # npm trusted publishing (OIDC)
 
 concurrency:
-  group: release-${{ github.workflow }}
+  group: release
   cancel-in-progress: false
 
 jobs:
   stage:
-    name: Stage on npm
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -42,10 +37,7 @@ jobs:
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
-      - name: Update MoonBit registry index
-        run: |
-          moon version --all
-          moon update
+      - run: moon update
 
       - uses: voidzero-dev/setup-vp@68f39c78aaf39be468cabd2afb09c162574c84af # v1.21.2
         with:
@@ -53,40 +45,16 @@ jobs:
           cache: true
           run-install: false
 
-      - name: Install JavaScript dependencies
-        run: vp install --frozen-lockfile
+      - run: vp install --frozen-lockfile
 
-      - name: Check, build, and test
-        run: vp run verify
+      - run: vp run verify
 
-      - name: Refuse a version that is already on npm
-        run: |
-          version="$(node -p "require('./package.json').version")"
-          if npm view "@shiguri/textlint-plugin-typst@${version}" version >/dev/null 2>&1; then
-            echo "::error::@shiguri/textlint-plugin-typst@${version} is already published. Bump the version before staging a release."
-            exit 1
-          fi
-          echo "Staging @shiguri/textlint-plugin-typst@${version}"
-
-      - name: Use an npm that supports staged publishing
+      - name: Stage on npm
         run: |
           npm install --global npm@^11.15.0
-          npm --version
-
-      - name: Stage the package on npm (not a publish)
-        run: npm stage publish --access public --tag "${{ inputs.tag }}"
-
-      - name: How to approve
-        run: |
           version="$(node -p "require('./package.json').version")"
-          {
-            echo "## Staged, not published"
-            echo ""
-            echo "\`@shiguri/textlint-plugin-typst@${version}\` is staged on npm and is **not** publicly available yet."
-            echo ""
-            echo "To publish it, approve the staged package with 2FA:"
-            echo "- npmjs.com -> Staged Packages tab -> Approve, or"
-            echo "- \`npm stage list @shiguri/textlint-plugin-typst\`, then \`npm stage approve <stage-id>\`"
-            echo ""
-            echo "To discard it instead: \`npm stage reject <stage-id>\`."
-          } >> "$GITHUB_STEP_SUMMARY"
+          if npm view "@shiguri/textlint-plugin-typst@${version}" version >/dev/null 2>&1; then
+            echo "::error::${version} is already published; bump the version first."
+            exit 1
+          fi
+          npm stage publish --access public --tag "${{ inputs.tag }}"
