@@ -4,6 +4,10 @@
   "description": "textlint plugin for Typst powered by MoonBit and moonbitlang/typst",
   "license": "MIT",
   "author": "shiguri",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shiguri-01/textlint-plugin-typst-mbt"
+  },
   "files": [
     "dist",
     "THIRD_PARTY_LICENSES"
