@@ -44,10 +44,9 @@ jobs:
 
       - name: Stage on npm
         run: |
-          npm install --global npm@^11.15.0
           version="$(node -p "require('./package.json').version")"
-          if npm view "@shiguri/textlint-plugin-typst@${version}" version >/dev/null 2>&1; then
+          if vp pm view "@shiguri/textlint-plugin-typst@${version}" version >/dev/null 2>&1; then
             echo "::error::${version} is already published; bump the version first."
             exit 1
           fi
-          npm stage publish --access public --tag "${{ inputs.tag }}"
+          vp pm stage publish --access public --tag "${{ inputs.tag }}" --provenance
