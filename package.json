@@ -1,6 +1,6 @@
 {
   "name": "@shiguri/textlint-plugin-typst",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "textlint plugin for Typst powered by MoonBit and moonbitlang/typst",
   "license": "MIT",
   "author": "shiguri",
